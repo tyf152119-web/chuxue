@@ -18,7 +18,10 @@
       </div>
 
       <div class="date-card">
-        <label for="workDate">工作日期</label>
+        <div class="date-card-head">
+          <span class="field-kicker">工作日期</span>
+          <span class="date-mark" aria-hidden="true">日</span>
+        </div>
         <input id="workDate" type="date">
         <div class="date-copy" id="dateCopy"></div>
       </div>
@@ -82,6 +85,7 @@
         <div class="top-actions">
           <div class="segmented" aria-label="视图切换">
             <button class="active" data-view="day" type="button">日程</button>
+            <button data-view="week" type="button">周视图</button>
             <button data-view="pipeline" type="button">项目</button>
             <button data-view="history" type="button">历史</button>
           </div>
@@ -95,22 +99,22 @@
 
       <section class="stats-grid" aria-label="今日销售指标">
         <article class="stat">
-          <span>今日跟进</span>
+          <div class="stat-head"><span>今日跟进</span><span class="stat-index">01</span></div>
           <strong id="statTasks">0</strong>
           <small>电话、微信、邮件</small>
         </article>
         <article class="stat">
-          <span>客户拜访</span>
+          <div class="stat-head"><span>客户拜访</span><span class="stat-index">02</span></div>
           <strong id="statVisits">0</strong>
           <small>现场/线上会议</small>
         </article>
         <article class="stat">
-          <span>报价节点</span>
+          <div class="stat-head"><span>报价节点</span><span class="stat-index">03</span></div>
           <strong id="statQuotes">0</strong>
           <small>成本、方案、商务</small>
         </article>
         <article class="stat">
-          <span>高优先级</span>
+          <div class="stat-head"><span>高优先级</span><span class="stat-index">04</span></div>
           <strong id="statHot">0</strong>
           <small>今天必须推进</small>
         </article>
@@ -151,6 +155,17 @@
           </section>
         </aside>
       </div>
+
+      <section class="week-view hidden" id="weekView">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">按周安排</p>
+            <h2>本周销售计划</h2>
+          </div>
+          <p class="hint">点击某一天的标题，快速回到当天日程并新增跟进动作。</p>
+        </div>
+        <div id="weekBoard" class="week-board"></div>
+      </section>
 
       <section class="pipeline-view hidden" id="pipelineView">
         <div class="section-head">

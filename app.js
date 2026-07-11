@@ -54,6 +54,7 @@ const sampleTasks = [
 const state = {
   tasks: [],
   history: [],
+  weekTasks: {},
   selectedDate: "",
   filter: "全部",
   view: "day"
@@ -77,6 +78,8 @@ const els = {
   pipelineBoard: document.querySelector("#pipelineBoard"),
   historyList: document.querySelector("#historyList"),
   dayView: document.querySelector("#dayView"),
+  weekView: document.querySelector("#weekView"),
+  weekBoard: document.querySelector("#weekBoard"),
   pipelineView: document.querySelector("#pipelineView"),
   historyView: document.querySelector("#historyView"),
   archiveClearDay: document.querySelector("#archiveClearDay"),
@@ -90,6 +93,36 @@ function formatDateInput(date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function parseDateInput(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function getWeekDates(value) {
+  const date = parseDateInput(value);
+  const mondayOffset = (date.getDay() + 6) % 7;
+  date.setDate(date.getDate() - mondayOffset);
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(date);
+    day.setDate(date.getDate() + index);
+    return formatDateInput(day);
+  });
+}
+
+function formatWeekday(value) {
+  return new Intl.DateTimeFormat("zh-CN", { weekday: "short" }).format(parseDateInput(value));
+}
+
+function formatMonthDay(value) {
+  return new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" }).format(parseDateInput(value));
+}
+
+function formatWeekRange(value) {
+  const dates = getWeekDates(value);
+  return `${formatMonthDay(dates[0])} - ${formatMonthDay(dates[6])}`;
 }
 
 function formatCnDate(value) {
@@ -155,12 +188,17 @@ async function migrateLocalStorageOnce() {
 
 async function loadData() {
   const queryDate = encodeURIComponent(state.selectedDate);
-  const [tasksPayload, historyPayload] = await Promise.all([
+  const weekDates = getWeekDates(state.selectedDate);
+  const [tasksPayload, historyPayload, ...weekPayloads] = await Promise.all([
     api(`/api/tasks?date=${queryDate}`),
-    api(`/api/history?date=${queryDate}`)
+    api(`/api/history?date=${queryDate}`),
+    ...weekDates.map((date) => api(`/api/tasks?date=${encodeURIComponent(date)}`))
   ]);
   state.tasks = tasksPayload.tasks;
   state.history = historyPayload.tasks;
+  state.weekTasks = Object.fromEntries(
+    weekDates.map((date, index) => [date, weekPayloads[index].tasks])
+  );
 }
 
 function visibleTasks() {
@@ -232,10 +270,11 @@ function renderTimeline() {
 }
 
 function renderStats() {
-  els.statTasks.textContent = state.tasks.length;
-  els.statVisits.textContent = state.tasks.filter((task) => task.type === "客户拜访").length;
-  els.statQuotes.textContent = state.tasks.filter((task) => task.type === "报价推进").length;
-  els.statHot.textContent = state.tasks.filter((task) => task.priority === "高" && !task.done).length;
+  const tasks = state.view === "week" ? Object.values(state.weekTasks).flat() : state.tasks;
+  els.statTasks.textContent = tasks.length;
+  els.statVisits.textContent = tasks.filter((task) => task.type === "客户拜访").length;
+  els.statQuotes.textContent = tasks.filter((task) => task.type === "报价推进").length;
+  els.statHot.textContent = tasks.filter((task) => task.priority === "高" && !task.done).length;
 }
 
 function renderTopThree() {
@@ -283,6 +322,56 @@ function renderFollowList() {
     meta.textContent = `${task.time} · ${task.type} · ${task.stage}`;
     item.append(name, meta);
     els.followList.appendChild(item);
+  });
+}
+
+function renderWeek() {
+  const weekDates = getWeekDates(state.selectedDate);
+  const today = formatDateInput(new Date());
+  els.weekBoard.innerHTML = "";
+
+  weekDates.forEach((date) => {
+    const dayTasks = (state.weekTasks[date] || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+    const day = document.createElement("section");
+    day.className = "week-day";
+    if (date === state.selectedDate) day.classList.add("selected");
+    if (date === today) day.classList.add("today");
+
+    const dayButton = document.createElement("button");
+    dayButton.className = "week-day-head";
+    dayButton.type = "button";
+    dayButton.innerHTML = `<span><strong>${formatWeekday(date)}</strong><small>${formatMonthDay(date)}</small></span><em>${dayTasks.length}</em>`;
+    dayButton.addEventListener("click", () => {
+      state.selectedDate = date;
+      els.workDate.value = date;
+      state.view = "day";
+      refresh().catch((error) => showStatus(error.message, true));
+    });
+    day.appendChild(dayButton);
+
+    if (!dayTasks.length) {
+      const empty = document.createElement("div");
+      empty.className = "week-empty";
+      empty.textContent = "暂无安排";
+      day.appendChild(empty);
+    } else {
+      dayTasks.forEach((task) => {
+        const item = document.createElement("article");
+        item.className = `week-task ${priorityClass(task.priority)}`;
+        if (task.done) item.classList.add("done");
+
+        const time = document.createElement("time");
+        time.textContent = task.time;
+        const name = document.createElement("strong");
+        name.textContent = task.customer;
+        const meta = document.createElement("span");
+        meta.textContent = task.type;
+        item.append(time, name, meta);
+        day.appendChild(item);
+      });
+    }
+
+    els.weekBoard.appendChild(day);
   });
 }
 
@@ -346,17 +435,20 @@ function renderHistory() {
 function renderHeader() {
   const label = formatCnDate(state.selectedDate);
   els.dateCopy.textContent = `当前查看：${label}`;
-  els.todayTitle.textContent = `${label}销售日程`;
+  els.todayTitle.textContent = state.view === "week" ? `${formatWeekRange(state.selectedDate)}销售周计划` : `${label}销售日程`;
 }
 
 function renderView() {
+  const showingDay = state.view === "day";
+  const showingWeek = state.view === "week";
   const showingPipeline = state.view === "pipeline";
   const showingHistory = state.view === "history";
-  els.dayView.classList.toggle("hidden", showingPipeline || showingHistory);
+  els.dayView.classList.toggle("hidden", !showingDay);
+  els.weekView.classList.toggle("hidden", !showingWeek);
   els.pipelineView.classList.toggle("hidden", !showingPipeline);
   els.historyView.classList.toggle("hidden", !showingHistory);
-  els.archiveClearDay.classList.toggle("hidden", showingHistory);
-  els.resetDemo.classList.toggle("hidden", showingHistory);
+  els.archiveClearDay.classList.toggle("hidden", !showingDay);
+  els.resetDemo.classList.toggle("hidden", !showingDay);
   els.viewButtons.forEach((button) => button.classList.toggle("active", button.dataset.view === state.view));
 }
 
@@ -366,6 +458,7 @@ function render() {
   renderTimeline();
   renderTopThree();
   renderFollowList();
+  renderWeek();
   renderPipeline();
   renderHistory();
   renderView();
