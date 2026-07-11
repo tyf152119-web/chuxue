@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>非标自动化销售每日安排</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="side">
+      <div class="brand">
+        <div class="brand-mark">SA</div>
+        <div>
+          <p class="eyebrow">非标自动化销售</p>
+          <h1>每日安排</h1>
+        </div>
+      </div>
+
+      <div class="date-card">
+        <label for="workDate">工作日期</label>
+        <input id="workDate" type="date">
+        <div class="date-copy" id="dateCopy"></div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>快速新增</h2>
+        </div>
+        <form id="taskForm" class="task-form">
+          <label>
+            时间
+            <input name="time" type="time" value="09:30" required>
+          </label>
+          <label>
+            客户/项目
+            <input name="customer" type="text" placeholder="例：华东新能源产线" required>
+          </label>
+          <label>
+            类型
+            <select name="type">
+              <option value="电话跟进">电话跟进</option>
+              <option value="客户拜访">客户拜访</option>
+              <option value="方案沟通">方案沟通</option>
+              <option value="报价推进">报价推进</option>
+              <option value="回款/合同">回款/合同</option>
+            </select>
+          </label>
+          <label>
+            项目阶段
+            <select name="stage">
+              <option value="需求确认">需求确认</option>
+              <option value="方案设计">方案设计</option>
+              <option value="报价谈判">报价谈判</option>
+              <option value="技术评审">技术评审</option>
+              <option value="合同收口">合同收口</option>
+            </select>
+          </label>
+          <label>
+            优先级
+            <select name="priority">
+              <option value="高">高</option>
+              <option value="中" selected>中</option>
+              <option value="低">低</option>
+            </select>
+          </label>
+          <label>
+            下一步
+            <textarea name="note" rows="3" placeholder="例：确认节拍、预算、现场尺寸和决策人"></textarea>
+          </label>
+          <button class="primary" type="submit">新增安排</button>
+        </form>
+      </section>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">今日作战台</p>
+          <h2 id="todayTitle">销售日程</h2>
+        </div>
+        <div class="top-actions">
+          <div class="segmented" aria-label="视图切换">
+            <button class="active" data-view="day" type="button">日程</button>
+            <button data-view="pipeline" type="button">项目</button>
+            <button data-view="history" type="button">历史</button>
+          </div>
+          <button id="archiveClearDay" class="danger" type="button">归档并清空</button>
+          <button id="resetDemo" class="ghost" type="button">恢复示例</button>
+          <button id="printPage" class="ghost" type="button">打印</button>
+        </div>
+      </header>
+
+      <div id="statusBar" class="status-bar hidden"></div>
+
+      <section class="stats-grid" aria-label="今日销售指标">
+        <article class="stat">
+          <span>今日跟进</span>
+          <strong id="statTasks">0</strong>
+          <small>电话、微信、邮件</small>
+        </article>
+        <article class="stat">
+          <span>客户拜访</span>
+          <strong id="statVisits">0</strong>
+          <small>现场/线上会议</small>
+        </article>
+        <article class="stat">
+          <span>报价节点</span>
+          <strong id="statQuotes">0</strong>
+          <small>成本、方案、商务</small>
+        </article>
+        <article class="stat">
+          <span>高优先级</span>
+          <strong id="statHot">0</strong>
+          <small>今天必须推进</small>
+        </article>
+      </section>
+
+      <div class="content-grid" id="dayView">
+        <section class="workspace">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">按时间执行</p>
+              <h2>当天安排</h2>
+            </div>
+            <select id="typeFilter" aria-label="按类型筛选">
+              <option value="全部">全部类型</option>
+              <option value="电话跟进">电话跟进</option>
+              <option value="客户拜访">客户拜访</option>
+              <option value="方案沟通">方案沟通</option>
+              <option value="报价推进">报价推进</option>
+              <option value="回款/合同">回款/合同</option>
+            </select>
+          </div>
+          <div id="timeline" class="timeline"></div>
+        </section>
+
+        <aside class="right-rail">
+          <section class="panel focus-panel">
+            <div class="panel-head">
+              <h2>今日三件事</h2>
+            </div>
+            <ol id="topThree" class="top-three"></ol>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>回访清单</h2>
+            </div>
+            <div id="followList" class="follow-list"></div>
+          </section>
+        </aside>
+      </div>
+
+      <section class="pipeline-view hidden" id="pipelineView">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">项目推进</p>
+            <h2>非标自动化机会看板</h2>
+          </div>
+          <p class="hint">从当天安排自动汇总，可用来检查客户卡在哪个节点。</p>
+        </div>
+        <div id="pipelineBoard" class="pipeline-board"></div>
+      </section>
+
+      <section class="pipeline-view hidden" id="historyView">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">历史记录</p>
+            <h2>已归档销售记录</h2>
+          </div>
+          <p class="hint">选择左侧日期，查看归档并清空后保留下来的记录。</p>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <template id="taskTemplate">
+    <article class="task-card">
+      <div class="task-time"></div>
+      <div class="task-body">
+        <div class="task-main">
+          <h3></h3>
+          <div class="badges"></div>
+        </div>
+        <p></p>
+        <div class="task-actions">
+          <label class="check-row">
+            <input type="checkbox">
+            已完成
+          </label>
+          <button type="button" class="delete-btn" aria-label="删除">删除</button>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
